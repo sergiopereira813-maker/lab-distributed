@@ -1,0 +1,11 @@
+/home/sflorencio/dev/lab-distributed/src/Lab.Contracts/bin/Debug/net8.0/Lab.Contracts.deps.json
+/home/sflorencio/dev/lab-distributed/src/Lab.Contracts/bin/Debug/net8.0/Lab.Contracts.dll
+/home/sflorencio/dev/lab-distributed/src/Lab.Contracts/bin/Debug/net8.0/Lab.Contracts.pdb
+/home/sflorencio/dev/lab-distributed/src/Lab.Contracts/obj/Debug/net8.0/Lab.Contracts.GeneratedMSBuildEditorConfig.editorconfig
+/home/sflorencio/dev/lab-distributed/src/Lab.Contracts/obj/Debug/net8.0/Lab.Contracts.AssemblyInfoInputs.cache
+/home/sflorencio/dev/lab-distributed/src/Lab.Contracts/obj/Debug/net8.0/Lab.Contracts.AssemblyInfo.cs
+/home/sflorencio/dev/lab-distributed/src/Lab.Contracts/obj/Debug/net8.0/Lab.Contracts.csproj.CoreCompileInputs.cache
+/home/sflorencio/dev/lab-distributed/src/Lab.Contracts/obj/Debug/net8.0/Lab.Contracts.dll
+/home/sflorencio/dev/lab-distributed/src/Lab.Contracts/obj/Debug/net8.0/refint/Lab.Contracts.dll
+/home/sflorencio/dev/lab-distributed/src/Lab.Contracts/obj/Debug/net8.0/Lab.Contracts.pdb
+/home/sflorencio/dev/lab-distributed/src/Lab.Contracts/obj/Debug/net8.0/ref/Lab.Contracts.dll
