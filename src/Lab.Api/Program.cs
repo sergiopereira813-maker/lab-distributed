@@ -1,9 +1,29 @@
+using Lab.Api;
+using RabbitMQ.Client;
+using Lab.Contracts;
+
+
+
 var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
 // Learn more about configuring Swagger/OpenAPI at https://aka.ms/aspnetcore/swashbuckle
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
+
+builder.Services.AddSingleton<IConnection>(_ =>
+{
+    var factory = new ConnectionFactory
+    {
+        HostName = "rabbitmq",
+        UserName = "lab",
+        Password = "lab"
+    };
+    return factory.CreateConnectionAsync().GetAwaiter().GetResult();
+});
+
+builder.Services.AddScoped<PedidoPublisher>();
+
 
 var app = builder.Build();
 
@@ -35,6 +55,12 @@ app.MapGet("/weatherforecast", () =>
 })
 .WithName("GetWeatherForecast")
 .WithOpenApi();
+
+app.MapPost("/pedidos", async (PedidoCriado pedido, PedidoPublisher publisher) =>
+{
+    await publisher.PublicarAsync(pedido);
+    return Results.Accepted($"/pedidos/{pedido.PedidoId}");
+});
 
 app.Run();
 

@@ -35,3 +35,4 @@
 /home/sflorencio/dev/lab-distributed/src/Lab.Api/obj/Debug/net8.0/ref/Lab.Api.dll
 /home/sflorencio/dev/lab-distributed/src/Lab.Api/bin/Debug/net8.0/RabbitMQ.Client.dll
 /home/sflorencio/dev/lab-distributed/src/Lab.Api/bin/Debug/net8.0/System.Diagnostics.DiagnosticSource.dll
+/home/sflorencio/dev/lab-distributed/src/Lab.Api/obj/Debug/net8.0/Lab.Api.sourcelink.json

@@ -52,3 +52,4 @@
 /home/sflorencio/dev/lab-distributed/src/Lab.Worker/bin/Debug/net8.0/System.Diagnostics.DiagnosticSource.dll
 /home/sflorencio/dev/lab-distributed/src/Lab.Worker/bin/Debug/net8.0/System.IO.Pipelines.dll
 /home/sflorencio/dev/lab-distributed/src/Lab.Worker/bin/Debug/net8.0/System.Threading.RateLimiting.dll
+/home/sflorencio/dev/lab-distributed/src/Lab.Worker/obj/Debug/net8.0/Lab.Worker.sourcelink.json
