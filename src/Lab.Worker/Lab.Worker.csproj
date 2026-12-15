@@ -5,14 +5,24 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <UserSecretsId>dotnet-Lab.Worker-088d9190-9fab-4e14-af4b-ce37bb05aa29</UserSecretsId>
+
+    <ErrorOnDuplicatePublishOutputFiles>false</ErrorOnDuplicatePublishOutputFiles>
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="8.0.*">
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+      <PrivateAssets>all</PrivateAssets>
+    </PackageReference>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" Version="8.0.*" />
     <PackageReference Include="Microsoft.Extensions.Hosting" Version="8.0.1" />
     <PackageReference Include="RabbitMQ.Client" Version="7.3.0" />
+      <Content Update="..\Lab.Api\appsettings.json" CopyToPublishDirectory="Never" />
+      <Content Update="..\Lab.Api\appsettings.*.json" CopyToPublishDirectory="Never" />
   </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\Lab.Contracts\Lab.Contracts.csproj" />
+    <ProjectReference Include="..\Lab.Data\Lab.Data.csproj" />
   </ItemGroup>
 </Project>

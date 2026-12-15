@@ -23,7 +23,11 @@ public class PedidoPublisher
             queue: QueueName,
             durable: true,
             exclusive: false,
-            autoDelete: false);
+            autoDelete: false,
+            arguments: new Dictionary<string, object?>
+            {
+                ["x-dead-letter-exchange"] = "lab.pedidos.dlx"
+            });
 
         var body = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(pedido));
 

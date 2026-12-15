@@ -1,6 +1,9 @@
 using Lab.Api;
 using RabbitMQ.Client;
 using Lab.Contracts;
+using Microsoft.EntityFrameworkCore;
+using Lab.Data.Models;
+using Lab.Api.Services;
 
 
 
@@ -22,7 +25,12 @@ builder.Services.AddSingleton<IConnection>(_ =>
     return factory.CreateConnectionAsync().GetAwaiter().GetResult();
 });
 
-builder.Services.AddScoped<PedidoPublisher>();
+//builder.Services.AddScoped<PedidoPublisher>();
+
+builder.Services.AddScoped<PedidoService>();
+
+builder.Services.AddDbContext<LabDbContext>(options =>
+    options.UseSqlServer(builder.Configuration.GetConnectionString("LabDb")));
 
 
 var app = builder.Build();
@@ -56,9 +64,9 @@ app.MapGet("/weatherforecast", () =>
 .WithName("GetWeatherForecast")
 .WithOpenApi();
 
-app.MapPost("/pedidos", async (PedidoCriado pedido, PedidoPublisher publisher) =>
+app.MapPost("/pedidos", async (PedidoCriado pedido, PedidoService service) =>
 {
-    await publisher.PublicarAsync(pedido);
+    await service.CriarPedidoAsync(pedido);
     return Results.Accepted($"/pedidos/{pedido.PedidoId}");
 });
 
