@@ -1,4 +1,3 @@
-using Lab.Api;
 using RabbitMQ.Client;
 using Lab.Contracts;
 using Microsoft.EntityFrameworkCore;
