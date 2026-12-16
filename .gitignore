@@ -1,5 +1,28 @@
-**/bin/
-**/obj/
-.vs/
+# Build results
+bin/
+obj/
+[Dd]ebug/
+[Rr]elease/
+*.dll
+*.pdb
+*.exe
+
+# User-specific
 *.user
-oficial
+*.suo
+.vs/
+
+# Test results
+TestResults/
+*.trx
+
+# IDE
+.idea/
+.vscode/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Docker
+*.log
