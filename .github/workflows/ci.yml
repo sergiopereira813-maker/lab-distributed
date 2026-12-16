@@ -2,9 +2,9 @@ name: CI
 
 on:
   push:
-    branches: [ master, "feature/**", "fix/**" ]
+    branches: [ main, "feature/**", "fix/**" ]
   pull_request:
-    branches: [ master ]
+    branches: [ main ]
 
 jobs:
   build-and-test:
@@ -28,7 +28,7 @@ jobs:
 
   docker-push:
     needs: build-and-test
-    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       contents: read
