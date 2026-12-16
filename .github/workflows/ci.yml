@@ -1,0 +1,54 @@
+name: CI
+
+on:
+  push:
+    branches: [ master, "feature/**", "fix/**" ]
+  pull_request:
+    branches: [ master ]
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Restore
+        run: dotnet restore LabDistributed.sln
+
+      - name: Build
+        run: dotnet build LabDistributed.sln --no-restore --configuration Release
+
+      - name: Test
+        run: dotnet test src/Lab.Tests/Lab.Tests.csproj --no-build --configuration Release --logger "console;verbosity=detailed"
+
+  docker-push:
+    needs: build-and-test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Login to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push API image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: src/Lab.Api/Dockerfile
+          push: true
+          tags: |
+            ghcr.io/sergiopereira813-maker/lab-api:latest
+            ghcr.io/sergiopereira813-maker/lab-api:${{ github.sha }}
