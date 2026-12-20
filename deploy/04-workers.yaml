@@ -1,0 +1,127 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: worker-criado
+  namespace: lab
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: worker-criado
+  template:
+    metadata:
+      labels:
+        app: worker-criado
+    spec:
+      containers:
+      - name: worker-criado
+        image: lab-worker-crud:dev
+        imagePullPolicy: Never
+        env:
+        - name: WORKER_ROLE
+          value: "criado"
+        - name: ConnectionStrings__LabDb
+          value: "Server=sqlserver,1433;Database=LabDistributed;User Id=sa;Password=SuaSenhaForte!123;TrustServerCertificate=True;"
+        resources:
+          requests:
+            memory: "128Mi"
+            cpu: "100m"
+          limits:
+            memory: "256Mi"
+            cpu: "500m"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: worker-consulta
+  namespace: lab
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: worker-consulta
+  template:
+    metadata:
+      labels:
+        app: worker-consulta
+    spec:
+      containers:
+      - name: worker-consulta
+        image: lab-worker-crud:dev
+        imagePullPolicy: Never
+        env:
+        - name: WORKER_ROLE
+          value: "consulta"
+        - name: ConnectionStrings__LabDb
+          value: "Server=sqlserver,1433;Database=LabDistributed;User Id=sa;Password=SuaSenhaForte!123;TrustServerCertificate=True;"
+        resources:
+          requests:
+            memory: "128Mi"
+            cpu: "100m"
+          limits:
+            memory: "256Mi"
+            cpu: "500m"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: worker-atualizado
+  namespace: lab
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: worker-atualizado
+  template:
+    metadata:
+      labels:
+        app: worker-atualizado
+    spec:
+      containers:
+      - name: worker-atualizado
+        image: lab-worker-crud:dev
+        imagePullPolicy: Never
+        env:
+        - name: WORKER_ROLE
+          value: "atualizado"
+        - name: ConnectionStrings__LabDb
+          value: "Server=sqlserver,1433;Database=LabDistributed;User Id=sa;Password=SuaSenhaForte!123;TrustServerCertificate=True;"
+        resources:
+          requests:
+            memory: "128Mi"
+            cpu: "100m"
+          limits:
+            memory: "256Mi"
+            cpu: "500m"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: worker-removido
+  namespace: lab
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: worker-removido
+  template:
+    metadata:
+      labels:
+        app: worker-removido
+    spec:
+      containers:
+      - name: worker-removido
+        image: lab-worker-crud:dev
+        imagePullPolicy: Never
+        env:
+        - name: WORKER_ROLE
+          value: "removido"
+        - name: ConnectionStrings__LabDb
+          value: "Server=sqlserver,1433;Database=LabDistributed;User Id=sa;Password=SuaSenhaForte!123;TrustServerCertificate=True;"
+        resources:
+          requests:
+            memory: "64Mi"
+            cpu: "100m"
+          limits:
+            memory: "128Mi"
+            cpu: "250m"

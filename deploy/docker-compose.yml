@@ -52,13 +52,56 @@ services:
       sqlserver:
         condition: service_healthy
 
-  worker:
+  worker-criado:
     build:
       context: ..
       dockerfile: src/Lab.Worker/Dockerfile
-    container_name: lab-worker
+    container_name: lab-worker-criado
     environment:
       ConnectionStrings__LabDb: "Server=sqlserver,1433;Database=LabDistributed;User Id=sa;Password=SuaSenhaForte!123;TrustServerCertificate=True;"
+      WORKER_ROLE: "criado"
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+      sqlserver:
+        condition: service_healthy
+
+  worker-consulta:
+    build:
+      context: ..
+      dockerfile: src/Lab.Worker/Dockerfile
+    container_name: lab-worker-consulta
+    environment:
+      ConnectionStrings__LabDb: "Server=sqlserver,1433;Database=LabDistributed;User Id=sa;Password=SuaSenhaForte!123;TrustServerCertificate=True;"
+      WORKER_ROLE: "consulta"
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+      sqlserver:
+        condition: service_healthy
+
+  worker-atualizado:
+    build:
+      context: ..
+      dockerfile: src/Lab.Worker/Dockerfile
+    container_name: lab-worker-atualizado
+    environment:
+      ConnectionStrings__LabDb: "Server=sqlserver,1433;Database=LabDistributed;User Id=sa;Password=SuaSenhaForte!123;TrustServerCertificate=True;"
+      WORKER_ROLE: "atualizado"
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+      sqlserver:
+        condition: service_healthy
+
+  worker-removido:
+    build:
+      context: ..
+      dockerfile: src/Lab.Worker/Dockerfile
+    container_name: lab-worker-removido
+    environment:
+      ConnectionStrings__LabDb: "Server=sqlserver,1433;Database=LabDistributed;User Id=sa;Password=SuaSenhaForte!123;TrustServerCertificate=True;"
+      WORKER_ROLE: "removido"
     depends_on:
       rabbitmq:
         condition: service_healthy
