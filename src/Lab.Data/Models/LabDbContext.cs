@@ -15,22 +15,12 @@ public partial class LabDbContext : DbContext
     {
     }
 
-    public virtual DbSet<OutboxMessage> OutboxMessages { get; set; }
 
     public virtual DbSet<Pedido> Pedidos { get; set; }
 
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
-        modelBuilder.Entity<OutboxMessage>(entity =>
-        {
-            entity.HasKey(e => e.Id).HasName("PK__OutboxMe__3214EC0790145D74");
-
-            entity.Property(e => e.Id).HasDefaultValueSql("(newid())");
-            entity.Property(e => e.CriadoEm).HasDefaultValueSql("(sysdatetimeoffset())");
-            entity.Property(e => e.Tipo).HasMaxLength(200);
-        });
-
         modelBuilder.Entity<Pedido>(entity =>
         {
             entity.HasKey(e => e.PedidoId).HasName("PK__Pedidos__09BA1430B7A9ABE3");
