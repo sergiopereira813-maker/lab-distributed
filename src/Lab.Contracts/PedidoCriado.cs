@@ -5,3 +5,5 @@ public record PedidoCriado(
     string Cliente,
     decimal Valor,
     DateTimeOffset CriadoEm);
+
+    public record CriarPedidoRequest(string Cliente, decimal Valor);

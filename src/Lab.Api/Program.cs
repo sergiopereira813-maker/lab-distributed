@@ -24,10 +24,10 @@ builder.Services.AddSingleton<IConnection>(_ =>
     return factory.CreateConnectionAsync().GetAwaiter().GetResult();
 });
 
-//builder.Services.AddScoped<PedidoPublisher>();
 
+builder.Services.AddSingleton<ConsultaPublisher>();
 builder.Services.AddScoped<PedidoService>();
-
+builder.Services.AddScoped<PedidoReadService>();
 builder.Services.AddDbContext<LabDbContext>(options =>
     options.UseSqlServer(builder.Configuration.GetConnectionString("LabDb")));
 
@@ -48,25 +48,110 @@ var summaries = new[]
     "Freezing", "Bracing", "Chilly", "Cool", "Mild", "Warm", "Balmy", "Hot", "Sweltering", "Scorching"
 };
 
-app.MapGet("/weatherforecast", () =>
+app.MapPost("/pedidos", async (CriarPedidoRequest req, PedidoService service) =>
 {
-    var forecast =  Enumerable.Range(1, 5).Select(index =>
-        new WeatherForecast
-        (
-            DateOnly.FromDateTime(DateTime.Now.AddDays(index)),
-            Random.Shared.Next(-20, 55),
-            summaries[Random.Shared.Next(summaries.Length)]
-        ))
-        .ToArray();
-    return forecast;
-})
-.WithName("GetWeatherForecast")
-.WithOpenApi();
+    var pedido = new PedidoCriado(
+        Guid.NewGuid(),
+        req.Cliente,
+        req.Valor,
+        DateTimeOffset.UtcNow);
 
-app.MapPost("/pedidos", async (PedidoCriado pedido, PedidoService service) =>
-{
     await service.CriarPedidoAsync(pedido);
-    return Results.Accepted($"/pedidos/{pedido.PedidoId}");
+    return Results.Accepted();
+});
+
+
+app.MapPut("/pedidos/{id:guid}", async (Guid id, PedidoAtualizado pedido, PedidoService service) =>
+{
+    if (pedido.PedidoId != id)
+        return Results.BadRequest("PedidoId do body difere do id da rota.");
+
+    try
+    {
+        await service.AtualizarPedidoAsync(pedido);
+        return Results.NoContent();
+    }
+    catch (InvalidOperationException)
+    {
+        return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
+    }
+});
+
+app.MapDelete("/pedidos/{id:guid}", async (Guid id, PedidoService service) =>
+{
+    try
+    {
+        await service.RemoverPedidoAsync(new PedidoRemovido(id, DateTimeOffset.UtcNow));
+        return Results.NoContent();
+    }
+    catch (InvalidOperationException)
+    {
+        return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
+    }
+});
+app.MapGet("/pedidos", async (
+    int? skip, int? take, string? modo, PedidoReadService readService, ConsultaPublisher consulta, CancellationToken ct) =>
+{
+    var s = skip ?? 0;
+    var t = take ?? 20;
+    if (s < 0 || t <= 0 || t > 100)
+        return Results.BadRequest("skip >= 0 e 1 <= take <= 100.");
+
+    if (string.Equals(modo, "fila", StringComparison.OrdinalIgnoreCase))
+    {
+        try
+        {
+            var resp = await consulta.ConsultarAsync(
+                new PedidoConsulta(Guid.NewGuid(), null, s, t),
+                TimeSpan.FromSeconds(5), ct);
+
+            if (resp.Erro is not null)
+                return Results.NotFound();
+
+            return Results.Ok(resp.Pedidos ?? Array.Empty<PedidoCriado>());
+        }
+        catch (OperationCanceledException)
+        {
+            return Results.StatusCode(StatusCodes.Status504GatewayTimeout);
+        }
+        catch (InvalidOperationException)
+        {
+            return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
+        }
+    }
+
+    var lista = await readService.ListarDiretoAsync(s, t, ct);
+    return Results.Ok(lista);
+});
+
+app.MapGet("/pedidos/{id:guid}", async (
+    Guid id, string? modo, PedidoReadService readService, ConsultaPublisher consulta, CancellationToken ct) =>
+{
+    if (string.Equals(modo, "fila", StringComparison.OrdinalIgnoreCase))
+    {
+        try
+        {
+            var resp = await consulta.ConsultarAsync(
+                new PedidoConsulta(Guid.NewGuid(), id, null, null),
+                TimeSpan.FromSeconds(5), ct);
+
+            if (resp.Erro is not null || resp.Pedido is null)
+                return Results.NotFound();
+
+            return Results.Ok(resp.Pedido);
+        }
+        catch (OperationCanceledException)
+        {
+            return Results.StatusCode(StatusCodes.Status504GatewayTimeout);
+        }
+        catch (InvalidOperationException)
+        {
+            return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
+        }
+    }
+
+    var pedido = await readService.ObterDiretoAsync(id, ct);
+    return pedido is null ? Results.NotFound() : Results.Ok(pedido);
 });
 
 app.Run();

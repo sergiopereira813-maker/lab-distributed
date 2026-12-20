@@ -1,41 +1,81 @@
+using System.Text;
 using System.Text.Json;
-using Lab.Data.Models;
 using Lab.Contracts;
+using RabbitMQ.Client;
 
 namespace Lab.Api.Services;
 
 public class PedidoService
 {
-    private readonly LabDbContext _db;
+    private readonly IConnection _connection;
+    private readonly ILogger<PedidoService> _logger;
 
-    public PedidoService(LabDbContext db)
+    public PedidoService(IConnection connection, ILogger<PedidoService> logger)
     {
-        _db = db;
+        _connection = connection;
+        _logger = logger;
     }
 
     public async Task CriarPedidoAsync(PedidoCriado pedido, CancellationToken ct = default)
     {
-        await using var tx = await _db.Database.BeginTransactionAsync(ct);
+        await PublicarAsync(
+            routingKey: "lab.pedidos.criado",
+            tipo: nameof(PedidoCriado),
+            payload: JsonSerializer.Serialize(pedido),
+            ct);
+    }
 
-        _db.Pedidos.Add(new Pedido
+    public async Task AtualizarPedidoAsync(PedidoAtualizado pedido, CancellationToken ct = default)
+    {
+        await PublicarAsync(
+            routingKey: "lab.pedidos.atualizado",
+            tipo: nameof(PedidoAtualizado),
+            payload: JsonSerializer.Serialize(pedido),
+            ct);
+    }
+
+    public async Task RemoverPedidoAsync(PedidoRemovido pedido, CancellationToken ct = default)
+    {
+        await PublicarAsync(
+            routingKey: "lab.pedidos.removido",
+            tipo: nameof(PedidoRemovido),
+            payload: JsonSerializer.Serialize(pedido),
+            ct);
+    }
+
+    private async Task PublicarAsync(
+        string routingKey, string tipo, string payload, CancellationToken ct)
+    {
+        var options = new CreateChannelOptions(
+            publisherConfirmationsEnabled: true,
+            publisherConfirmationTrackingEnabled: true);
+
+        await using var channel = await _connection.CreateChannelAsync(options, ct);
+
+        var props = new BasicProperties
         {
-            PedidoId = pedido.PedidoId,
-            Cliente = pedido.Cliente,
-            Valor = pedido.Valor,
-            CriadoEm = pedido.CriadoEm,
-            Status = "Criado"
-        });
+            ContentType = "application/json",
+            DeliveryMode = DeliveryModes.Persistent,
+            MessageId = Guid.NewGuid().ToString(),
+            Type = tipo
+        };
 
-        _db.OutboxMessages.Add(new OutboxMessage
+        var body = Encoding.UTF8.GetBytes(payload);
+
+        try
         {
-            Id = Guid.NewGuid(),
-            Tipo = nameof(PedidoCriado),
-            Payload = JsonSerializer.Serialize(pedido),
-            CriadoEm = DateTimeOffset.UtcNow,
-            ProcessadoEm = null
-        });
-
-        await _db.SaveChangesAsync(ct);
-        await tx.CommitAsync(ct);
+            await channel.BasicPublishAsync(
+                exchange: "",
+                routingKey: routingKey,
+                mandatory: false,
+                basicProperties: props,
+                body: body,
+                cancellationToken: ct);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Broker não confirmou a publicação {Tipo} {MessageId}", tipo, props.MessageId);
+            throw new InvalidOperationException("Broker indisponível, tente novamente em alguns segundos.", ex);
+        }
     }
 }
