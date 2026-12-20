@@ -1,0 +1,19 @@
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: worker-consulta-scaler
+  namespace: lab
+spec:
+  scaleTargetRef:
+    name: worker-consulta
+  minReplicaCount: 1
+  maxReplicaCount: 10
+  triggers:
+    - type: rabbitmq
+      metadata:
+        protocol: amqp
+        queueName: lab.pedidos.consulta
+        mode: QueueLength
+        value: "5"
+      authenticationRef:
+        name: keda-rabbitmq-auth
