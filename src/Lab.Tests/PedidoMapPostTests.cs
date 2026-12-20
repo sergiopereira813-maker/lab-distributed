@@ -1,7 +1,7 @@
-using System.Net;
-using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
+using System.Net.Http.Json;
+using System.Net;
 using Lab.Contracts;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -13,17 +13,24 @@ using Xunit;
 
 namespace Lab.Tests;
 
-public class PedidoMapPostTests : IClassFixture<WebApplicationFactory<Program>>
+
+public class TestApiFactory : WebApplicationFactory<Program>
+{
+    protected override void ConfigureWebHost(IWebHostBuilder builder)
+    {
+        var apiProjectDir = Path.GetFullPath(Path.Combine(
+            AppContext.BaseDirectory, "..", "..", "..", "..", "Lab.Api"));
+        builder.UseContentRoot(apiProjectDir);
+    }
+}
+
+public class PedidoMapPostTests : IClassFixture<TestApiFactory>
 {
     private readonly WebApplicationFactory<Program> _baseFactory;
 
-    public PedidoMapPostTests(WebApplicationFactory<Program> factory)
+  public PedidoMapPostTests(TestApiFactory factory)
     {
-        _baseFactory = factory.WithWebHostBuilder(builder =>
-    {
-        builder.UseContentRoot(Path.GetFullPath(
-            Path.Combine(AppContext.BaseDirectory, "../../../../../src/Lab.Api")));
-    });
+        _baseFactory = factory;
     }
 
     private (HttpClient client, Func<PedidoCriado?> getPublicado) CreateClientWithCapture()
