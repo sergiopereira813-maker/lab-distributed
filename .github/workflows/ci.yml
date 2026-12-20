@@ -52,3 +52,13 @@ jobs:
           tags: |
             ghcr.io/sergiopereira813-maker/lab-api:latest
             ghcr.io/sergiopereira813-maker/lab-api:${{ github.sha }}
+
+      - name: Build and push Worker image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: src/Lab.Worker/Dockerfile
+          push: true
+          tags: |
+            ghcr.io/sergiopereira813-maker/lab-worker-crud:latest
+            ghcr.io/sergiopereira813-maker/lab-worker-crud:${{ github.sha }}
