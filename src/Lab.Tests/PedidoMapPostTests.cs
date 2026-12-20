@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
 using Lab.Contracts;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -18,7 +19,11 @@ public class PedidoMapPostTests : IClassFixture<WebApplicationFactory<Program>>
 
     public PedidoMapPostTests(WebApplicationFactory<Program> factory)
     {
-        _baseFactory = factory;
+        _baseFactory = factory.WithWebHostBuilder(builder =>
+    {
+        builder.UseContentRoot(Path.GetFullPath(
+            Path.Combine(AppContext.BaseDirectory, "../../../../../src/Lab.Api")));
+    });
     }
 
     private (HttpClient client, Func<PedidoCriado?> getPublicado) CreateClientWithCapture()
