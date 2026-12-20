@@ -1,7 +1,7 @@
 using System.Text;
 using System.Text.Json;
 using Lab.Contracts;
-using Lab.Data.Models;        // namespace do DbContext/entidades scaffolded
+using Lab.Data.Models;
 using Microsoft.EntityFrameworkCore;
 using RabbitMQ.Client;
 using RabbitMQ.Client.Events;
@@ -17,29 +17,21 @@ public class Worker : BackgroundService
     private const string QueueName = "lab.pedidos.criado";
     private const string DlqName = "lab.pedidos.dlq";
     private const string DlxName = "lab.pedidos.dlx";
-    private readonly OutboxPublisher _publisher;
 
-    public Worker(ILogger<Worker> logger, IConnection connection, IServiceScopeFactory scopeFactory,OutboxPublisher publisher)
+    public Worker(ILogger<Worker> logger, IConnection connection, IServiceScopeFactory scopeFactory)
     {
         _logger = logger;
         _connection = connection;
         _scopeFactory = scopeFactory;
-        _publisher = publisher;
     }
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         await ConnectWithRetryAsync(stoppingToken);
         await DeclareTopologyAsync(stoppingToken);
-
-        // Duas tarefas rodando em paralelo:
-        // 1) polling da outbox -> publica no broker
-        // 2) consumer da fila -> grava status no banco (ACK/NACK)
-        var pollingTask = PollOutboxAsync(stoppingToken);
-        var consumerTask = ConsumeAsync(stoppingToken);
-
-        await Task.WhenAll(pollingTask, consumerTask);
+        await ConsumeAsync(stoppingToken);
     }
+
     private async Task ConnectWithRetryAsync(CancellationToken ct)
     {
         var delay = TimeSpan.FromSeconds(1);
@@ -76,19 +68,24 @@ public class Worker : BackgroundService
         }
     }
 
-    // ---------- Topologia (DLX/DLQ/fila principal) ----------
     private async Task DeclareTopologyAsync(CancellationToken ct)
     {
         var channel = await _connection.CreateChannelAsync(cancellationToken: ct);
 
+        // DLX (fanout) + DLQ (quorum)
         await channel.ExchangeDeclareAsync(DlxName, ExchangeType.Fanout,
             durable: true, autoDelete: false, cancellationToken: ct);
 
         await channel.QueueDeclareAsync(DlqName, durable: true,
-            exclusive: false, autoDelete: false, cancellationToken: ct);
+            exclusive: false, autoDelete: false, cancellationToken: ct,
+            arguments: new Dictionary<string, object?>
+            {
+                ["x-queue-type"] = "quorum"
+            });
 
         await channel.QueueBindAsync(DlqName, DlxName, routingKey: "", cancellationToken: ct);
 
+        // Fila principal deste Worker (quorum + DLX)
         await channel.QueueDeclareAsync(
             queue: QueueName,
             durable: true,
@@ -97,70 +94,13 @@ public class Worker : BackgroundService
             cancellationToken: ct,
             arguments: new Dictionary<string, object?>
             {
+                ["x-queue-type"] = "quorum",
                 ["x-dead-letter-exchange"] = DlxName
             });
 
         await channel.CloseAsync(ct);
     }
 
-    // ---------- 1) Polling da outbox ----------
-
-    private async Task PollOutboxAsync(CancellationToken ct)
-    {
-        var consecutiveFailures = 0;
-        const int maxConsecutiveFailures = 10;
-
-        while (!ct.IsCancellationRequested)
-        {
-            try
-            {
-                using var scope = _scopeFactory.CreateScope();
-                var db = scope.ServiceProvider.GetRequiredService<LabDbContext>();
-
-                var pendentes = await db.OutboxMessages
-                    .Where(m => m.ProcessadoEm == null)
-                    .OrderBy(m => m.CriadoEm)
-                    .Take(50)
-                    .ToListAsync(ct);
-
-                if (pendentes.Count > 0)
-                {
-                    _logger.LogInformation("Outbox: {Count} mensagens pendentes", pendentes.Count);
-
-                    foreach (var msg in pendentes)
-                    {
-                        // publicar no RabbitMQ
-                        await _publisher.PublishAsync(msg, ct);
-
-                        // marcar como processada
-                        msg.ProcessadoEm = DateTimeOffset.UtcNow;
-                    }
-
-                    await db.SaveChangesAsync(ct);
-                    _logger.LogInformation("Outbox: {Count} mensagens publicadas e marcadas", pendentes.Count);
-                }
-
-                consecutiveFailures = 0;
-            }
-            catch (Exception ex)
-            {
-                consecutiveFailures++;
-                _logger.LogWarning(ex,
-                    "Falha no polling da outbox ({Failures}/{Max}). Tentando novamente em 5s",
-                    consecutiveFailures, maxConsecutiveFailures);
-
-                if (consecutiveFailures >= maxConsecutiveFailures)
-                {
-                    _logger.LogCritical("Desistindo do polling após {Failures} falhas consecutivas.", consecutiveFailures);
-                    throw;
-                }
-            }
-
-            await Task.Delay(TimeSpan.FromSeconds(5), ct);
-        }
-    }
-
-    // ---------- 2) Consumer da fila ----------
     private async Task ConsumeAsync(CancellationToken ct)
     {
         var channel = await _connection.CreateChannelAsync(cancellationToken: ct);
@@ -178,7 +118,6 @@ public class Worker : BackgroundService
                 using var scope = _scopeFactory.CreateScope();
                 var db = scope.ServiceProvider.GetRequiredService<LabDbContext>();
 
-                // Idempotência: se o pedido já está "Processado", não processa de novo.
                 var existente = await db.Pedidos
                     .FirstOrDefaultAsync(p => p.PedidoId == pedido.PedidoId, ct);
 
@@ -196,7 +135,6 @@ public class Worker : BackgroundService
                 }
                 else
                 {
-                    // Pedido não existe no banco (ex.: outbox publicou antes do Pedido? não deveria ocorrer)
                     _logger.LogWarning("Pedido {PedidoId} não encontrado no banco; gravando", pedido.PedidoId);
                     db.Pedidos.Add(new Pedido
                     {
@@ -224,7 +162,7 @@ public class Worker : BackgroundService
             consumer: consumer,
             cancellationToken: ct);
 
-        _logger.LogInformation("Worker consumindo {Queue} e drenando outbox", QueueName);
+        _logger.LogInformation("Worker consumindo {Queue}", QueueName);
 
         await Task.Delay(Timeout.Infinite, ct);
     }

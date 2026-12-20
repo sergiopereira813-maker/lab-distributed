@@ -9,6 +9,8 @@ var builder = Host.CreateApplicationBuilder(args);
 builder.Services.AddDbContext<LabDbContext>(options =>
     options.UseSqlServer(builder.Configuration.GetConnectionString("LabDb")));
 
+
+
 builder.Services.AddSingleton<IConnection>(sp =>
 {
     var factory = new ConnectionFactory
@@ -33,8 +35,26 @@ builder.Services.AddSingleton<IConnection>(sp =>
     // Última tentativa, deixa a exceção propagar
     return factory.CreateConnectionAsync().GetAwaiter().GetResult();
 });
-builder.Services.AddSingleton<OutboxPublisher>();
-builder.Services.AddHostedService<Worker>();
+
+var role = Environment.GetEnvironmentVariable("WORKER_ROLE") ?? "criado";
+
+    switch (role)
+    {
+        case "criado":
+            builder.Services.AddHostedService<Worker>();
+            break;
+        case "consulta":
+            builder.Services.AddHostedService<LeituraWorker>();
+            break;
+        case "atualizado":
+            builder.Services.AddHostedService<PedidoAtualizadoWorker>();
+            break;
+        case "removido":
+            builder.Services.AddHostedService<PedidoRemovidoWorker>();
+            break;
+        default:
+            throw new InvalidOperationException($"WORKER_ROLE inválido: {role}");
+    }
 
 var host = builder.Build();
 host.Run();
