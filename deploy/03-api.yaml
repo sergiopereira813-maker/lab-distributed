@@ -16,7 +16,7 @@ spec:
       containers:
       - name: api
         image: lab-api:dev
-        imagePullPolicy: Never
+        imagePullPolicy: IfNotPresent
         ports:
         - containerPort: 8080
           name: http
