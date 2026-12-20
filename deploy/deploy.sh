@@ -18,7 +18,7 @@ for arg in "$@"; do
   esac
 done
 
-echo "==> [1/7] Cluster kind"
+echo "==> [1/11] Cluster kind"
 if $RECREATE; then
   echo "    --recreate: apagando cluster existente (PVC incluído)"
   kind delete cluster --name "$CLUSTER_NAME" || true
@@ -30,20 +30,49 @@ else
   echo "    cluster '$CLUSTER_NAME' já existe — mantendo"
 fi
 
-echo "==> [2/7] Namespace '$NAMESPACE'"
+echo "==> [2/11] Namespace '$NAMESPACE'"
 kubectl get namespace "$NAMESPACE" >/dev/null 2>&1 || kubectl create namespace "$NAMESPACE"
 
-echo "==> [3/7] Carregar imagens no kind"
+echo "==> [3/11] Carregar imagens no kind"
 kind load docker-image lab-api:dev --name "$CLUSTER_NAME"
 kind load docker-image lab-worker-crud:dev --name "$CLUSTER_NAME"
 
-echo "==> [4/7] Aplicar manifests base"
+echo "==> [4/11] Aplicar RabbitMQ e SQL Server"
 kubectl apply -f deploy/01-rabbitmq.yaml
 kubectl apply -f deploy/02-sqlserver.yaml
+kubectl wait --for=condition=Ready pod -l app=sqlserver -n "$NAMESPACE" --timeout=300s
+
+echo "==> [5/11] ConfigMap db-migrations"
+kubectl create configmap db-migrations \
+  --from-file=db/migrations/ \
+  -n "$NAMESPACE" \
+  --dry-run=client -o yaml | kubectl apply -f -
+
+echo "==> [6/11] Job db-migrate"
+kubectl delete job db-migrate -n "$NAMESPACE" --ignore-not-found
+kubectl apply -f deploy/05-db-migrate.yaml
+
+for i in $(seq 1 24); do
+  complete=$(kubectl get job db-migrate -n "$NAMESPACE" -o jsonpath='{.status.conditions[?(@.type=="Complete")].status}' 2>/dev/null)
+  failed=$(kubectl get job db-migrate -n "$NAMESPACE" -o jsonpath='{.status.conditions[?(@.type=="Failed")].status}' 2>/dev/null)
+  if [ "$complete" = "True" ]; then
+    echo "    Job db-migrate completou"
+    break
+  fi
+  if [ "$failed" = "True" ]; then
+    echo "ERRO: Job db-migrate falhou"
+    kubectl logs -n "$NAMESPACE" job/db-migrate
+    exit 1
+  fi
+  sleep 5
+done
+
+echo "==> [7/11] Aplicar API e workers"
 kubectl apply -f deploy/03-api.yaml
 kubectl apply -f deploy/04-workers.yaml
+kubectl apply -f deploy/06-worker-tarefa.yaml
 
-echo "==> [5/7] KEDA (Helm) + ScaledObjects"
+echo "==> [8/11] KEDA (Helm) + ScaledObjects"
 helm repo add kedacore https://kedacore.github.io/charts >/dev/null 2>&1 || true
 helm repo update >/dev/null
 helm upgrade --install keda kedacore/keda --namespace keda --create-namespace
@@ -51,19 +80,20 @@ kubectl apply -f deploy/keda-rabbitmq-auth.yaml
 kubectl apply -f deploy/keda-worker-criado.yaml
 kubectl apply -f deploy/keda-worker-consulta.yaml
 kubectl apply -f deploy/keda-worker-atualizado.yaml
+kubectl apply -f deploy/keda-worker-tarefa.yaml
 
-echo "==> [6/7] Aguardar pods Ready"
+echo "==> [9/11] Aguardar pods Ready"
 kubectl wait --for=condition=Ready pod -l app=rabbitmq -n "$NAMESPACE" --timeout=180s
-kubectl wait --for=condition=Ready pod -l app=sqlserver -n "$NAMESPACE" --timeout=300s
 kubectl wait --for=condition=Ready pod -l app=api -n "$NAMESPACE" --timeout=180s
 kubectl wait --for=condition=Ready pod -l app=worker-criado -n "$NAMESPACE" --timeout=180s
 kubectl wait --for=condition=Ready pod -l app=worker-consulta -n "$NAMESPACE" --timeout=180s
 kubectl wait --for=condition=Ready pod -l app=worker-atualizado -n "$NAMESPACE" --timeout=180s
 kubectl wait --for=condition=Ready pod -l app=worker-removido -n "$NAMESPACE" --timeout=180s
+kubectl wait --for=condition=Ready pod -l app=worker-tarefa -n "$NAMESPACE" --timeout=180s
 # Esperar o RabbitMQ aceitar conexões (além do Pod Ready)
 kubectl exec -n "$NAMESPACE" deploy/rabbitmq -- rabbitmqctl await_startup
 
-echo "==> [7/7] Smoke test"
+echo "==> [10/11] Smoke test"
 kubectl port-forward -n "$NAMESPACE" svc/api 8080:8080 >/dev/null 2>&1 &
 PF_PID=$!
 trap 'kill $PF_PID 2>/dev/null || true' EXIT
@@ -90,6 +120,4 @@ curl -fsS -o /dev/null -w "POST /pedidos -> %{http_code}\n" \
   -H 'Content-Type: application/json' \
   -d '{"cliente":"smoke-deploy","valor":10.5}'
 
-echo "==> Deploy concluído."
-
-echo "==> Deploy concluído."
+echo "==> [11/11] Deploy concluído."

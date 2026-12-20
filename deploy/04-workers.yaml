@@ -16,7 +16,7 @@ spec:
       containers:
       - name: worker-criado
         image: lab-worker-crud:dev
-        imagePullPolicy: IfNotPresent  (4 ocorrências)
+        imagePullPolicy: IfNotPresent
         env:
         - name: WORKER_ROLE
           value: "criado"
@@ -48,7 +48,7 @@ spec:
       containers:
       - name: worker-consulta
         image: lab-worker-crud:dev
-        imagePullPolicy: IfNotPresent  (4 ocorrências)
+        imagePullPolicy: IfNotPresent
         env:
         - name: WORKER_ROLE
           value: "consulta"
@@ -80,7 +80,7 @@ spec:
       containers:
       - name: worker-atualizado
         image: lab-worker-crud:dev
-        imagePullPolicy: IfNotPresent  (4 ocorrências)
+        imagePullPolicy: IfNotPresent
         env:
         - name: WORKER_ROLE
           value: "atualizado"
@@ -112,7 +112,7 @@ spec:
       containers:
       - name: worker-removido
         image: lab-worker-crud:dev
-        imagePullPolicy: IfNotPresent  (4 ocorrências)
+        imagePullPolicy: IfNotPresent
         env:
         - name: WORKER_ROLE
           value: "removido"

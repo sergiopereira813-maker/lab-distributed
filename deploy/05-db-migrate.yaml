@@ -1,0 +1,37 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: db-migrate
+  namespace: lab
+spec:
+  backoffLimit: 3
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+      - name: db-migrate
+        image: mcr.microsoft.com/mssql-tools
+        command:
+        - /bin/bash
+        - -c
+        - |
+          set -e
+          for f in /migrations/*.sql; do
+            echo "Aplicando $f"
+            /opt/mssql-tools/bin/sqlcmd \
+              -S sqlserver \
+              -U sa \
+              -P "$MSSQL_SA_PASSWORD" \
+              -C \
+              -i "$f"
+          done
+        env:
+        - name: MSSQL_SA_PASSWORD
+          value: "SuaSenhaForte!123"
+        volumeMounts:
+        - name: migrations
+          mountPath: /migrations
+      volumes:
+      - name: migrations
+        configMap:
+          name: db-migrations

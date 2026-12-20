@@ -1,0 +1,31 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: worker-tarefa
+  namespace: lab
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: worker-tarefa
+  template:
+    metadata:
+      labels:
+        app: worker-tarefa
+    spec:
+      containers:
+      - name: worker-tarefa
+        image: lab-worker-crud:dev
+        imagePullPolicy: IfNotPresent
+        env:
+        - name: WORKER_ROLE
+          value: "tarefa"
+        - name: ConnectionStrings__LabDb
+          value: "Server=sqlserver,1433;Database=LabDistributed;User Id=sa;Password=SuaSenhaForte!123;TrustServerCertificate=True;"
+        resources:
+          requests:
+            memory: "128Mi"
+            cpu: "100m"
+          limits:
+            memory: "256Mi"
+            cpu: "500m"

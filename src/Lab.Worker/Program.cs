@@ -52,6 +52,9 @@ var role = Environment.GetEnvironmentVariable("WORKER_ROLE") ?? "criado";
         case "removido":
             builder.Services.AddHostedService<PedidoRemovidoWorker>();
             break;
+        case "tarefa":
+            builder.Services.AddHostedService<TarefaWorker>();
+            break;
         default:
             throw new InvalidOperationException($"WORKER_ROLE inválido: {role}");
     }

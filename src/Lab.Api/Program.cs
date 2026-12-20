@@ -27,6 +27,7 @@ builder.Services.AddSingleton<IConnection>(_ =>
 
 builder.Services.AddSingleton<ConsultaPublisher>();
 builder.Services.AddScoped<PedidoService>();
+builder.Services.AddScoped<TarefaService>();
 builder.Services.AddScoped<PedidoReadService>();
 builder.Services.AddDbContext<LabDbContext>(options =>
     options.UseSqlServer(builder.Configuration.GetConnectionString("LabDb")));
@@ -58,6 +59,30 @@ app.MapPost("/pedidos", async (CriarPedidoRequest req, PedidoService service) =>
 
     await service.CriarPedidoAsync(pedido);
     return Results.Accepted();
+});
+
+app.MapPost("/tarefas", async (CriarTarefaRequest req, TarefaService service) =>
+{
+    if (req.Tipo is not ("responder_pergunta" or "gerar_pdf"))
+        return Results.BadRequest("Tipo inválido. Use 'responder_pergunta' ou 'gerar_pdf'.");
+
+    var tarefa = new TarefaCriada(
+        TarefaId: Guid.NewGuid(),
+        ClienteId: req.ClienteId,
+        Tipo: req.Tipo,
+        PerguntaId: req.Pergunta is null ? null : Guid.NewGuid(),
+        PerguntaTexto: req.Pergunta,
+        CriadoEm: DateTimeOffset.UtcNow);
+
+    try
+    {
+        await service.CriarTarefaAsync(tarefa);
+        return Results.Accepted();
+    }
+    catch (InvalidOperationException)
+    {
+        return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
+    }
 });
 
 
