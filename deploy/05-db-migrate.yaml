@@ -22,6 +22,7 @@ spec:
               -S sqlserver \
               -U sa \
               -P "$MSSQL_SA_PASSWORD" \
+              -d LabDistributed \
               -C \
               -i "$f"
           done
