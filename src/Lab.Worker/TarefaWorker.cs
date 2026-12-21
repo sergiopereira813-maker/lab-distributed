@@ -17,6 +17,7 @@ public class TarefaWorker : BackgroundService
     private const string QueueName = "lab.agente.tarefa";
     private const string DlqName = "lab.agente.dlq";
     private const string DlxName = "lab.agente.dlx";
+    private const string ExecucaoQueue = "lab.agente.execucao";
 
     public TarefaWorker(ILogger<TarefaWorker> logger, IConnection connection, IServiceScopeFactory scopeFactory)
     {
@@ -38,6 +39,18 @@ public class TarefaWorker : BackgroundService
         await channel.ExchangeDeclareAsync(DlxName, ExchangeType.Fanout,
             durable: true, autoDelete: false, cancellationToken: ct);
 
+        await channel.QueueDeclareAsync(
+            queue: ExecucaoQueue,
+            durable: true,
+            exclusive: false,
+            autoDelete: false,
+            cancellationToken: ct,
+            arguments: new Dictionary<string, object?>
+            {
+                ["x-queue-type"] = "quorum",
+                ["x-dead-letter-exchange"] = DlxName
+            });
+
         await channel.QueueDeclareAsync(DlqName, durable: true,
             exclusive: false, autoDelete: false, cancellationToken: ct,
             arguments: new Dictionary<string, object?> { ["x-queue-type"] = "quorum" });
@@ -57,6 +70,42 @@ public class TarefaWorker : BackgroundService
             });
 
         await channel.CloseAsync(ct);
+    }
+
+    private async Task PublicarParaExecucaoAsync(Guid tarefaId, DateTimeOffset criadoEm, CancellationToken ct)
+    {
+        var options = new CreateChannelOptions(
+            publisherConfirmationsEnabled: true,
+            publisherConfirmationTrackingEnabled: true);
+
+        await using var channel = await _connection.CreateChannelAsync(options, ct);
+
+        var props = new BasicProperties
+        {
+            ContentType = "application/json",
+            DeliveryMode = DeliveryModes.Persistent,
+            MessageId = Guid.NewGuid().ToString(),
+            Type = nameof(TarefaParaExecucao)
+        };
+
+        var payload = JsonSerializer.Serialize(new TarefaParaExecucao(tarefaId, criadoEm));
+        var body = Encoding.UTF8.GetBytes(payload);
+
+        try
+        {
+            await channel.BasicPublishAsync(
+                exchange: "",
+                routingKey: ExecucaoQueue,
+                mandatory: false,
+                basicProperties: props,
+                body: body,
+                cancellationToken: ct);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Broker não confirmou a publicação TarefaParaExecucao {TarefaId}", tarefaId);
+            throw new InvalidOperationException("Broker indisponível ao publicar TarefaParaExecucao.", ex);
+        }
     }
 
     private async Task ConsumeAsync(CancellationToken ct)
@@ -80,14 +129,15 @@ public class TarefaWorker : BackgroundService
 
                 if (existente is null)
                 {
-                    db.Tarefas.Add(new Tarefa
+                    var novaTarefa = new Tarefa
                     {
                         TarefaId = tarefa.TarefaId,
                         ClienteId = tarefa.ClienteId,
                         Tipo = tarefa.Tipo,
                         Status = "pendente",
                         CriadoEm = tarefa.CriadoEm
-                    });
+                    };
+                    db.Tarefas.Add(novaTarefa);
 
                     if (tarefa.PerguntaId is Guid pid && tarefa.PerguntaTexto is not null)
                     {
@@ -95,12 +145,18 @@ public class TarefaWorker : BackgroundService
                         {
                             PerguntaId = pid,
                             TarefaId = tarefa.TarefaId,
+                            Tarefa = novaTarefa,
                             Texto = tarefa.PerguntaTexto,
                             CriadoEm = tarefa.CriadoEm
                         });
                     }
 
+                    _logger.LogInformation("Tentando inserir Tarefa {TarefaId} com ClienteId {ClienteId}",
+                        novaTarefa.TarefaId, novaTarefa.ClienteId);
+
                     await db.SaveChangesAsync(ct);
+
+                    await PublicarParaExecucaoAsync(tarefa.TarefaId, tarefa.CriadoEm, ct);
                 }
 
                 await channel.BasicAckAsync(ea.DeliveryTag, multiple: false, cancellationToken: ct);

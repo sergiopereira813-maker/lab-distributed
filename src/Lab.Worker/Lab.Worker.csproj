@@ -19,6 +19,7 @@
     <PackageReference Include="RabbitMQ.Client" Version="7.3.0" />
       <Content Update="..\Lab.Api\appsettings.json" CopyToPublishDirectory="Never" />
       <Content Update="..\Lab.Api\appsettings.*.json" CopyToPublishDirectory="Never" />
+      <InternalsVisibleTo Include="Lab.Tests" />
   </ItemGroup>
 
   <ItemGroup>

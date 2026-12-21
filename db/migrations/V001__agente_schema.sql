@@ -16,6 +16,17 @@ BEGIN
 END
 GO
 
+IF OBJECT_ID('agente.Pedidos', 'U') IS NULL
+BEGIN
+    CREATE TABLE agente.Pedidos (
+        PedidoId    UNIQUEIDENTIFIER NOT NULL PRIMARY KEY,
+        Cliente     NVARCHAR(200)    NOT NULL,
+        Valor       DECIMAL(18, 2)   NOT NULL,
+        Status      NVARCHAR(50)     NOT NULL DEFAULT 'Criado',
+        CriadoEm    DATETIMEOFFSET   NOT NULL DEFAULT SYSDATETIMEOFFSET()
+    );
+END
+
 IF OBJECT_ID('agente.Tarefa', 'U') IS NULL
 BEGIN
     CREATE TABLE agente.Tarefa (

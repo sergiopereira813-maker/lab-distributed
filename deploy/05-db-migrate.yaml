@@ -16,6 +16,12 @@ spec:
         - -c
         - |
           set -e
+          /opt/mssql-tools/bin/sqlcmd \
+            -S sqlserver \
+            -U sa \
+            -P "$MSSQL_SA_PASSWORD" \
+            -C \
+            -Q "IF DB_ID('LabDistributed') IS NULL CREATE DATABASE LabDistributed;"
           for f in /migrations/*.sql; do
             echo "Aplicando $f"
             /opt/mssql-tools/bin/sqlcmd \
