@@ -71,6 +71,7 @@ echo "==> [7/11] Aplicar API e workers"
 kubectl apply -f deploy/03-api.yaml
 kubectl apply -f deploy/04-workers.yaml
 kubectl apply -f deploy/06-worker-tarefa.yaml
+kubectl apply -f deploy/07-worker-agente.yaml
 
 echo "==> [8/11] KEDA (Helm) + ScaledObjects"
 helm repo add kedacore https://kedacore.github.io/charts >/dev/null 2>&1 || true
@@ -81,6 +82,7 @@ kubectl apply -f deploy/keda-worker-criado.yaml
 kubectl apply -f deploy/keda-worker-consulta.yaml
 kubectl apply -f deploy/keda-worker-atualizado.yaml
 kubectl apply -f deploy/keda-worker-tarefa.yaml
+kubectl apply -f deploy/keda-worker-agente.yaml
 
 echo "==> [9/11] Aguardar pods Ready"
 kubectl wait --for=condition=Ready pod -l app=rabbitmq -n "$NAMESPACE" --timeout=180s
@@ -90,6 +92,7 @@ kubectl wait --for=condition=Ready pod -l app=worker-consulta -n "$NAMESPACE" --
 kubectl wait --for=condition=Ready pod -l app=worker-atualizado -n "$NAMESPACE" --timeout=180s
 kubectl wait --for=condition=Ready pod -l app=worker-removido -n "$NAMESPACE" --timeout=180s
 kubectl wait --for=condition=Ready pod -l app=worker-tarefa -n "$NAMESPACE" --timeout=180s
+kubectl wait --for=condition=Ready pod -l app=worker-agente -n "$NAMESPACE" --timeout=180s
 # Esperar o RabbitMQ aceitar conexões (além do Pod Ready)
 kubectl exec -n "$NAMESPACE" deploy/rabbitmq -- rabbitmqctl await_startup
 
@@ -119,5 +122,31 @@ curl -fsS -o /dev/null -w "POST /pedidos -> %{http_code}\n" \
   -X POST "http://localhost:8080/pedidos" \
   -H 'Content-Type: application/json' \
   -d '{"cliente":"smoke-deploy","valor":10.5}'
+
+# --- Smoke do fluxo agente (POST /tarefas -> Tarefa ok) ---
+curl -fsS -o /dev/null -w "POST /tarefas -> %{http_code}\n" \
+  -X POST "http://localhost:8080/tarefas" \
+  -H 'Content-Type: application/json' \
+  -d '{"clienteId":"11111111-1111-1111-1111-111111111111","tipo":"responder_pergunta","pergunta":"smoke-deploy-agente"}'
+
+# Espera o fluxo: TarefaWorker -> lab.agente.execucao -> AgenteWorker -> banco
+TAREFA_OK=false
+for i in $(seq 1 12); do
+  status=$(kubectl exec -n "$NAMESPACE" deploy/sqlserver -- \
+    /opt/mssql-tools18/bin/sqlcmd \
+    -S localhost -U sa -P 'SuaSenhaForte!123' -C -W -d LabDistributed \
+    -h -1 -Q "SET NOCOUNT ON; SELECT TOP 1 Status FROM agente.Tarefa WHERE Status = 'ok' AND TarefaId <> '22222222-2222-2222-2222-222222222222' ORDER BY CriadoEm DESC;" 2>/dev/null | tr -d '[:space:]')
+  if [ "$status" = "ok" ]; then
+    echo "Fluxo agente -> Tarefa ok (tentativa $i)"
+    TAREFA_OK=true
+    break
+  fi
+  echo "Fluxo agente tentativa $i -> status '$status', aguardando..."
+  sleep 5
+done
+if ! $TAREFA_OK; then
+  echo "ERRO: fluxo agente não gravou Tarefa com Status=ok após 12 tentativas"
+  exit 1
+fi
 
 echo "==> [11/11] Deploy concluído."
