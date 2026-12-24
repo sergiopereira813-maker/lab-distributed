@@ -18,7 +18,7 @@ for arg in "$@"; do
   esac
 done
 
-echo "==> [1/11] Cluster kind"
+echo "==> [1/12] Cluster kind"
 if $RECREATE; then
   echo "    --recreate: apagando cluster existente (PVC incluído)"
   kind delete cluster --name "$CLUSTER_NAME" || true
@@ -30,25 +30,26 @@ else
   echo "    cluster '$CLUSTER_NAME' já existe — mantendo"
 fi
 
-echo "==> [2/11] Namespace '$NAMESPACE'"
+echo "==> [2/12] Namespace '$NAMESPACE'"
 kubectl get namespace "$NAMESPACE" >/dev/null 2>&1 || kubectl create namespace "$NAMESPACE"
 
-echo "==> [3/11] Carregar imagens no kind"
+echo "==> [3/12] Carregar imagens no kind"
 kind load docker-image lab-api:dev --name "$CLUSTER_NAME"
 kind load docker-image lab-worker-crud:dev --name "$CLUSTER_NAME"
 
-echo "==> [4/11] Aplicar RabbitMQ e SQL Server"
+echo "==> [4/12] Aplicar RabbitMQ e SQL Server"
 kubectl apply -f deploy/01-rabbitmq.yaml
 kubectl apply -f deploy/02-sqlserver.yaml
+kubectl apply -f deploy/08-ollama.yaml
 kubectl wait --for=condition=Ready pod -l app=sqlserver -n "$NAMESPACE" --timeout=300s
 
-echo "==> [5/11] ConfigMap db-migrations"
+echo "==> [5/12] ConfigMap db-migrations"
 kubectl create configmap db-migrations \
   --from-file=db/migrations/ \
   -n "$NAMESPACE" \
   --dry-run=client -o yaml | kubectl apply -f -
 
-echo "==> [6/11] Job db-migrate"
+echo "==> [6/12] Job db-migrate"
 kubectl delete job db-migrate -n "$NAMESPACE" --ignore-not-found
 kubectl apply -f deploy/05-db-migrate.yaml
 
@@ -67,13 +68,13 @@ for i in $(seq 1 24); do
   sleep 5
 done
 
-echo "==> [7/11] Aplicar API e workers"
+echo "==> [7/12] Aplicar API e workers"
 kubectl apply -f deploy/03-api.yaml
 kubectl apply -f deploy/04-workers.yaml
 kubectl apply -f deploy/06-worker-tarefa.yaml
 kubectl apply -f deploy/07-worker-agente.yaml
 
-echo "==> [8/11] KEDA (Helm) + ScaledObjects"
+echo "==> [8/12] KEDA (Helm) + ScaledObjects"
 helm repo add kedacore https://kedacore.github.io/charts >/dev/null 2>&1 || true
 helm repo update >/dev/null
 helm upgrade --install keda kedacore/keda --namespace keda --create-namespace
@@ -84,7 +85,7 @@ kubectl apply -f deploy/keda-worker-atualizado.yaml
 kubectl apply -f deploy/keda-worker-tarefa.yaml
 kubectl apply -f deploy/keda-worker-agente.yaml
 
-echo "==> [9/11] Aguardar pods Ready"
+echo "==> [9/12] Aguardar pods Ready"
 kubectl wait --for=condition=Ready pod -l app=rabbitmq -n "$NAMESPACE" --timeout=180s
 kubectl wait --for=condition=Ready pod -l app=api -n "$NAMESPACE" --timeout=180s
 kubectl wait --for=condition=Ready pod -l app=worker-criado -n "$NAMESPACE" --timeout=180s
@@ -93,17 +94,18 @@ kubectl wait --for=condition=Ready pod -l app=worker-atualizado -n "$NAMESPACE" 
 kubectl wait --for=condition=Ready pod -l app=worker-removido -n "$NAMESPACE" --timeout=180s
 kubectl wait --for=condition=Ready pod -l app=worker-tarefa -n "$NAMESPACE" --timeout=180s
 kubectl wait --for=condition=Ready pod -l app=worker-agente -n "$NAMESPACE" --timeout=180s
+kubectl wait --for=condition=Ready pod -l app=ollama -n "$NAMESPACE" --timeout=600s
 # Esperar o RabbitMQ aceitar conexões (além do Pod Ready)
 kubectl exec -n "$NAMESPACE" deploy/rabbitmq -- rabbitmqctl await_startup
 
-echo "==> [10/11] Smoke test"
+echo "==> [10/12] Smoke test"
 kubectl port-forward -n "$NAMESPACE" svc/api 8080:8080 >/dev/null 2>&1 &
 PF_PID=$!
 trap 'kill $PF_PID 2>/dev/null || true' EXIT
 sleep 8
 
 ok=false
-for i in $(seq 1 10); do
+for i in $(seq 1 24); do
   code=$(curl -s -o /dev/null -w "%{http_code}" "http://localhost:8080/pedidos?modo=fila" || true)
   if [ "$code" = "200" ]; then
     echo "GET /pedidos?modo=fila -> 200 (tentativa $i)"
@@ -149,4 +151,15 @@ if ! $TAREFA_OK; then
   exit 1
 fi
 
-echo "==> [11/11] Deploy concluído."
+echo "==> [11/12] Verificação final (Ollama real)"
+modelo=$(kubectl exec -n "$NAMESPACE" deploy/sqlserver -- \
+  /opt/mssql-tools18/bin/sqlcmd \
+  -S localhost -U sa -P 'SuaSenhaForte!123' -C -W -d LabDistributed \
+  -h -1 -Q "SET NOCOUNT ON; SELECT TOP 1 Modelo FROM agente.ExecucaoIA ORDER BY CriadoEm DESC;" 2>/dev/null | tr -d '[:space:]')
+if [ "$modelo" != "llama3.1:8b" ]; then
+  echo "ERRO: ExecucaoIA.Modelo='$modelo' (esperado 'llama3.1:8b') — o Ollama real não respondeu?"
+  exit 1
+fi
+echo "ExecucaoIA.Modelo = $modelo (Ollama real)"
+
+echo "==> [12/12] Deploy concluído."

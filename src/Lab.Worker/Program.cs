@@ -4,6 +4,8 @@ using Lab.Worker.Llama;
 using Microsoft.EntityFrameworkCore;
 using RabbitMQ.Client;
 using RabbitMQ.Client.Exceptions;
+using Microsoft.Extensions.DependencyInjection;
+
 
 namespace Lab.Worker;
 
@@ -43,7 +45,10 @@ public class WorkerProgram
             return factory.CreateConnectionAsync().GetAwaiter().GetResult();
         });
 
-        builder.Services.AddSingleton<ILlamaClient, MockLlamaClient>();
+        builder.Services.AddHttpClient<ILlamaClient, OllamaLlamaClient>(client =>
+            {
+                client.Timeout = TimeSpan.FromSeconds(300);
+            });
 
         var role = Environment.GetEnvironmentVariable("WORKER_ROLE") ?? "criado";
 

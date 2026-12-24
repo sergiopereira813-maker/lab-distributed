@@ -22,6 +22,10 @@ spec:
           value: "agente"
         - name: ConnectionStrings__LabDb
           value: "Server=sqlserver,1433;Database=LabDistributed;User Id=sa;Password=SuaSenhaForte!123;TrustServerCertificate=True;"
+        - name: OLLAMA_URL
+          value: "http://ollama:11434"
+        - name: OLLAMA_MODEL
+          value: "llama3.1:8b"
         resources:
           requests:
             memory: "128Mi"

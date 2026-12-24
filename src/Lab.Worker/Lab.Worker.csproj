@@ -17,6 +17,7 @@
     <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" Version="8.0.*" />
     <PackageReference Include="Microsoft.Extensions.Hosting" Version="8.0.1" />
     <PackageReference Include="RabbitMQ.Client" Version="7.3.0" />
+    <PackageReference Include="Microsoft.Extensions.Http" Version="8.0.1" />
       <Content Update="..\Lab.Api\appsettings.json" CopyToPublishDirectory="Never" />
       <Content Update="..\Lab.Api\appsettings.*.json" CopyToPublishDirectory="Never" />
       <InternalsVisibleTo Include="Lab.Tests" />
